@@ -1,0 +1,35 @@
+name: Firmware & protocol
+
+on:
+  push:
+    branches: [main]
+    paths: ["protocol/**", "firmware/**", ".github/workflows/firmware.yml"]
+  pull_request:
+    paths: ["protocol/**", "firmware/**", ".github/workflows/firmware.yml"]
+  workflow_dispatch:
+
+jobs:
+  protocol-c-tests:
+    name: protocol.h test vector (C + C++)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: C test
+        working-directory: protocol/test
+        run: |
+          gcc -std=c99 -Wall -Wextra -Werror -pedantic -o test_c test_protocol.c && ./test_c
+          g++ -x c++ -std=c++17 -Wall -Wextra -Werror -o test_cpp test_protocol.c && ./test_cpp
+
+  compile-mock-firmware:
+    name: Compile robot mock firmware (ESP32)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install arduino-cli + ESP32 core
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=$HOME/bin sh
+          echo "$HOME/bin" >> "$GITHUB_PATH"
+          $HOME/bin/arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          $HOME/bin/arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+      - name: Compile
+        run: arduino-cli compile --fqbn esp32:esp32:esp32 --library protocol --warnings default firmware/robot_mock
