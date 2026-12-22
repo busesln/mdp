@@ -26,14 +26,14 @@
 #include <esp_random.h>  // esp_random
 #include <protocol.h>
 
-static const int BOOT_PIN = 0;
-static const uint32_t STEP_MS = 50;
+static const int MOCK_BUTTON_PIN = 0;
+static const uint32_t MOCK_STEP_MS = 50;
 
 enum Scenario { SC_STATIC = 0, SC_PUSH, SC_TIPOVER, SC_GUIDANCE, SC_DOCK, SC_PULLAWAY, SC_SILENCE, SC_COUNT };
 static const char *SC_NAMES[SC_COUNT] = {
     "staticBalance", "pushRecovery", "tipOver", "guidance", "dockAndCharge", "pullAway", "silence3s" };
 
-struct State {
+struct MockState {
     float tilt_deg;
     uint8_t flags, mode, fault, last_cmd;
     uint16_t batt_mv;
@@ -49,12 +49,12 @@ static uint16_t seq = 0;
 static int16_t peakCdeg = 0;
 static int lastChargeBits = -1, lastModeFault = -1;
 
-static float noise() { return (float)((int32_t)(esp_random() % 2001) - 1000) / 1000.0f; }
+static float mockNoise() { return (float)((int32_t)(esp_random() % 2001) - 1000) / 1000.0f; }
 
 /* Swift'teki FakeScenario.state(at:) ile aynı davranış. false = susuyor. */
-static bool scenarioState(float t, State &s)
+static bool scenarioState(float t, MockState &s)
 {
-    s.tilt_deg = noise() * 0.5f;
+    s.tilt_deg = mockNoise() * 0.5f;
     s.flags = MDP_FLAG_MOTORS_ON | MDP_FLAG_GLOVE_LINK;
     s.mode = MDP_MODE_BALANCE; s.fault = MDP_FAULT_NONE; s.last_cmd = MDP_CMD_NONE;
     s.batt_mv = 11800; s.batt_pct = 72; s.odom_cm = 0;
@@ -62,7 +62,7 @@ static bool scenarioState(float t, State &s)
     switch (scenario) {
     case SC_STATIC: return true;
     case SC_PUSH:
-        if (t >= 10 && t < 14) s.tilt_deg = 10.0f * expf(-(t - 10) / 0.8f) + noise() * 0.3f;
+        if (t >= 10 && t < 14) s.tilt_deg = 10.0f * expf(-(t - 10) / 0.8f) + mockNoise() * 0.3f;
         return true;
     case SC_TIPOVER:
         if (t >= 5) {
@@ -74,20 +74,20 @@ static bool scenarioState(float t, State &s)
         }
         return true;
     case SC_GUIDANCE:
-        if (t >= 2 && t < 6) { s.last_cmd = MDP_CMD_FORWARD; s.tilt_deg = 3 + noise() * 0.4f; s.odom_cm = (int16_t)lroundf((t - 2) * 25); }
+        if (t >= 2 && t < 6) { s.last_cmd = MDP_CMD_FORWARD; s.tilt_deg = 3 + mockNoise() * 0.4f; s.odom_cm = (int16_t)lroundf((t - 2) * 25); }
         else if (t >= 6) { s.last_cmd = MDP_CMD_STOP; s.odom_cm = 100; }
         return true;
     case SC_DOCK:
         s.mode = t < 8 ? MDP_MODE_DOCKING : MDP_MODE_DOCKED;
         s.last_cmd = MDP_CMD_DOCK;
-        if (t >= 8) { s.flags |= MDP_FLAG_DOCK_5V; s.tilt_deg = 4 + noise() * 0.1f; }
+        if (t >= 8) { s.flags |= MDP_FLAG_DOCK_5V; s.tilt_deg = 4 + mockNoise() * 0.1f; }
         if (t >= 10) { s.flags |= MDP_FLAG_CHG; s.flags &= ~MDP_FLAG_MOTORS_ON; }
         return true;
     case SC_PULLAWAY:
         if (t < 10 || t >= 16) {
             s.mode = MDP_MODE_DOCKED;
             s.flags = MDP_FLAG_DOCK_5V | MDP_FLAG_CHG | MDP_FLAG_GLOVE_LINK;
-            s.tilt_deg = 4 + noise() * 0.1f;
+            s.tilt_deg = 4 + mockNoise() * 0.1f;
         }
         return true;
     case SC_SILENCE:
@@ -105,7 +105,7 @@ static void startScenario(Scenario s)
     Serial.printf("\n>> Senaryo %d: %s\n", (int)s, SC_NAMES[s]);
 }
 
-static void sendPacket(uint8_t type, uint32_t nowMs, const State &s)
+static void sendPacket(uint8_t type, uint32_t nowMs, const MockState &s)
 {
     mdp_telemetry_t t;
     t.ver = PROTO_VER; t.type = type; t.seq = seq++;
@@ -173,7 +173,7 @@ static void printHelp()
 void setup()
 {
     Serial.begin(115200);
-    pinMode(BOOT_PIN, INPUT_PULLUP);
+    pinMode(MOCK_BUTTON_PIN, INPUT_PULLUP);
     Serial.printf("\nMDP robot MOCK firmware, PROTO_VER=%d\n", PROTO_VER);
     setupBle();
     printHelp();
@@ -189,15 +189,15 @@ void loop()
         else if (c == '?') printHelp();
     }
     static bool lastBtn = true;
-    bool btn = digitalRead(BOOT_PIN);
+    bool btn = digitalRead(MOCK_BUTTON_PIN);
     if (lastBtn && !btn) startScenario((Scenario)((scenario + 1) % SC_COUNT));
     lastBtn = btn;
 
     uint32_t now = millis();
-    if (now - lastStepMs < STEP_MS) return;
+    if (now - lastStepMs < MOCK_STEP_MS) return;
     lastStepMs = now;
 
-    State s;
+    MockState s;
     float t = (now - scenarioStartMs) / 1000.0f;
     bool alive = scenarioState(t, s);
     if (!alive) {
