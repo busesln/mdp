@@ -1,0 +1,14 @@
+# Xcode / SwiftPM
+*.xcodeproj/
+*.xcworkspace/
+xcuserdata/
+DerivedData/
+build/
+.build/
+.swiftpm/
+Package.resolved
+*.ipa
+Payload/
+.DS_Store
+*.pdf
+*.md

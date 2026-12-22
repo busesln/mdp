@@ -1,0 +1,5 @@
+/* Default language (English). Turkish in tr.lproj. Every key must exist in BOTH files. */
+"home_title" = "Patient Assistance Robot — Evaluation";
+"home_subtitle" = "Mobile monitoring and evaluation (Module D)";
+"version_label %@" = "Version %@";
+"engine_label %@" = "Engine: %@";
