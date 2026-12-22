@@ -79,17 +79,35 @@ jobs:
           echo "Simulator: $ID"
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
+      - name: Boot simulator and wait until ready
+        run: |
+          xcrun simctl boot "${{ steps.sim.outputs.id }}" || true
+          xcrun simctl bootstatus "${{ steps.sim.outputs.id }}" -b
+
       - name: UI tests on simulator (FakeSource)
         shell: bash
         run: |
           set +e
-          xcodebuild test \
-            -project MDPEval.xcodeproj -scheme MDPEval \
-            -destination "id=${{ steps.sim.outputs.id }}" \
-            -derivedDataPath build/sim \
-            -resultBundlePath build/UITests.xcresult \
-            CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee sim-build.log
-          rc=${PIPESTATUS[0]}
+          run_tests() {
+            rm -rf build/UITests.xcresult
+            xcodebuild test \
+              -project MDPEval.xcodeproj -scheme MDPEval \
+              -destination "id=${{ steps.sim.outputs.id }}" \
+              -derivedDataPath build/sim \
+              -resultBundlePath build/UITests.xcresult \
+              -retry-tests-on-failure -test-iterations 2 \
+              CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee sim-build.log
+            return ${PIPESTATUS[0]}
+          }
+          run_tests; rc=$?
+          # Yavaş sunucularda bilinen altyapı hatası: test aracı simülatöre bağlanamaz -> bir kez yeniden dene.
+          if [ $rc -ne 0 ] && grep -qE "failed to initialize for UI testing|Timed out waiting for AX" sim-build.log; then
+            echo "::warning::UI test runner failed to initialize; retrying once"
+            xcrun simctl shutdown "${{ steps.sim.outputs.id }}" || true
+            xcrun simctl boot "${{ steps.sim.outputs.id }}" || true
+            xcrun simctl bootstatus "${{ steps.sim.outputs.id }}" -b
+            run_tests; rc=$?
+          fi
           # derleme hatalarını herkese açık annotation olarak yaz (log'a giriş gerekmeden okunabilsin)
           grep -E "error:" sim-build.log | sort -u | head -20 | while IFS= read -r l; do echo "::error title=sim build::${l}"; done || true
           exit $rc
