@@ -90,4 +90,18 @@ final class LinkUITests: XCTestCase {
         screenshot("4-interrupted")
         waitValue(status, timeout: 6, "susma bitince 'ok' olmalı") { $0 == "ok" }
     }
+
+    /// Kamera takibi ekranı açılır; simülatörde kamera yok uyarısı ve kurulum listesi görünür.
+    func testTrackingScreenOpensOnSimulator() {
+        let app = launch("staticBalance", autoConfirm: true)
+        let open = el(app, "openTracking")
+        XCTAssertTrue(open.waitForExistence(timeout: 15), "kamera takibi bağlantısı görünmedi")
+        open.tap()
+        let status = el(app, "cameraStatus")
+        XCTAssertTrue(status.waitForExistence(timeout: 5), "kamera durumu görünmedi")
+        XCTAssertTrue(status.label.contains("simulator"), "beklenen: kamera yok (simülatör) — \(status.label)")
+        XCTAssertTrue(el(app, "motionState").exists, "hareket durumu rozeti yok")
+        XCTAssertEqual(value(el(app, "motionState")), "unknown")
+        screenshot("5-tracking-simulator")
+    }
 }

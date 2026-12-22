@@ -28,6 +28,8 @@ final class LinkViewModel: ObservableObject {
     @Published private(set) var now: TimeInterval = monotonicNow()
 
     private var source: TelemetrySource?
+    /// Her telemetri paketinde çağrılır (ör. kamera takibine eğim beslemek için).
+    var onTelemetry: (@MainActor (Telemetry) -> Void)?
     private var ticker: Timer?
     private var autoConnect = false
     private var autoConfirm = false
@@ -119,6 +121,7 @@ final class LinkViewModel: ObservableObject {
         case .packet(let p, let t):
             health.record(p, at: t)
             latest = p
+            onTelemetry?(p)
             if autoConfirm && canConfirm {
                 autoConfirm = false
                 confirmed = true

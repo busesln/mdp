@@ -10,8 +10,8 @@ packages:
     path: Engine
 settings:
   base:
-    MARKETING_VERSION: "0.2.0"     # her IPA'da artar
-    CURRENT_PROJECT_VERSION: "2"   # her IPA'da +1
+    MARKETING_VERSION: "0.3.0"     # her IPA'da artar
+    CURRENT_PROJECT_VERSION: "3"   # her IPA'da +1
     SWIFT_VERSION: "5.0"
 targets:
   MDPEval:
@@ -31,7 +31,15 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth is used to receive tilt and charging data from the robot. The app never sends commands."
-        # P3: NSCameraUsageDescription
+        INFOPLIST_KEY_NSCameraUsageDescription: "The camera measures the robot's position, distance and direction during the test and records the test video."
+        # OpenCV (ArUco): ThirdParty/opencv2.framework, CI'da indirilir (git'e girmez).
+        # Hazır iOS paketinde arm64-simülatör dilimi yok -> OpenCV YALNIZ cihaza bağlanır,
+        # simülatörde ArucoBridge.mm derlenmez ve Swift tarafı #if !targetEnvironment(simulator) ile korunur.
+        SWIFT_OBJC_BRIDGING_HEADER: App/Sources/Vision/MDP-Bridging-Header.h
+        CLANG_CXX_LANGUAGE_STANDARD: c++17
+        FRAMEWORK_SEARCH_PATHS: "$(inherited) $(PROJECT_DIR)/ThirdParty"
+        "EXCLUDED_SOURCE_FILE_NAMES[sdk=iphonesimulator*]": ArucoBridge.mm
+        "OTHER_LDFLAGS[sdk=iphoneos*]": "$(inherited) -framework opencv2 -framework Accelerate -framework CoreMedia -framework CoreVideo -framework AVFoundation -framework CoreImage -framework QuartzCore -lc++"
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: NO
   MDPEvalUITests:

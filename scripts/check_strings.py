@@ -30,7 +30,7 @@ def strip_interp(k):
     return out
 
 used = set()
-call = re.compile(r'\b(?:Text|Label|Section|Picker|LabeledContent|LocalizedStringKey|Button|navigationTitle\(Text)\(\s*"((?:[^"\\]|\\.)*)"')
+call = re.compile(r'\b(?:Text|Label|Section|Picker|LabeledContent|LocalizedStringKey|Button|Toggle|navigationTitle\(Text)\(\s*"((?:[^"\\]|\\.)*)"')
 ret = re.compile(r'return\s+"((?:[^"\\]|\\.)*)"')
 tern = re.compile(r'LocalizedStringKey\([^)]*\?\s*"([^"]+)"\s*:\s*"([^"]+)"\)')
 for f in src.rglob("*.swift"):
@@ -39,9 +39,16 @@ for f in src.rglob("*.swift"):
         k = m.group(1)
         # interpolasyon -> %@ anahtarı
         used.add(strip_interp(k))
-    used.update(ret.findall(s))
+    # yalnız LocalizedStringKey döndüren fonksiyon/özelliklerdeki return'ler (SF Symbol adları vb. hariç)
+    for m in re.finditer(r'(?:->|:)\s*LocalizedStringKey\s*\{', s):
+        rest = s[m.end():]
+        end = re.search(r'\n\s*(?:(?:private|public|static|fileprivate)\s+)*(?:func|var|let|struct|enum|class|extension)\b', rest)
+        used.update(ret.findall(rest[:end.start()] if end else rest))
     for a, b in tern.findall(s):
         used.update([a, b])
+    used.update(re.findall(r'\bkey:\s*"([^"]+)"', s))
+    for line in re.findall(r'\bdetail:([^\n]*)', s):
+        used.update(re.findall(r'"([a-z][a-z0-9_]*)"', line))
 
 # dinamik anahtarlar
 eng = (root / "Engine" / "Sources" / "MDPEngine")
@@ -49,6 +56,15 @@ link = re.search(r'enum LinkStatus[^{]*\{(.*?)\n\}', (eng / "LinkHealth.swift").
 used.update("link_" + c for c in re.findall(r'case (\w+)', link))
 fake = re.search(r'enum FakeScenario[^{]*\{(.*?)func state', (eng / "FakeRobot.swift").read_text(), re.S).group(1)
 used.update("scenario_" + c for c in re.findall(r'case (\w+)', fake))
+
+def enum_cases(file, name):
+    text = (eng / file).read_text()
+    body = re.search(r'enum ' + name + r'[^{]*\{(.*?)\n\}', text, re.S).group(1)
+    return re.findall(r'case (\w+)', body)
+for prefix, file, name in (("motion_", "MotionTracker.swift", "MotionState"),
+                           ("dir_", "MotionTracker.swift", "MotionDirection"),
+                           ("box_", "BoxMonitor.swift", "BoxStatus")):
+    used.update(prefix + c for c in enum_cases(file, name))
 
 # sistem/teknik literal'ler (çeviri gerekmez)
 ignore = {"", "MDP"}

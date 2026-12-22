@@ -9,6 +9,32 @@ struct TelemetryView: View {
 
     var body: some View {
         List {
+            // Bağlantı özeti en üstte: listenin altı ekran dışında kalınca bile her zaman görünür.
+            Section {
+                HStack(spacing: 14) {
+                    HStack(spacing: 6) {
+                        Circle().fill(Fmt.statusColor(link.linkStatus)).frame(width: 10, height: 10)
+                        Text(Fmt.statusKey(link.linkStatus)).font(.subheadline.weight(.semibold))
+                    }
+                    .probe("linkStatus", link.linkStatus.rawValue)
+                    Spacer()
+                    Text(verbatim: link.health.rateHz(now: link.now).map { "\(Fmt.num($0, 2)) Hz" } ?? "— Hz")
+                        .font(.subheadline).monospacedDigit()
+                        .probe("rateValue", link.health.rateHz(now: link.now).map { Fmt.num($0, 2) } ?? "")
+                    Text(verbatim: link.health.age(now: link.now).map { "\(Fmt.num($0, 1)) s" } ?? "—")
+                        .font(.subheadline).monospacedDigit().foregroundStyle(.secondary)
+                }
+            }
+
+            Section {
+                NavigationLink {
+                    TrackingView()
+                } label: {
+                    Label("open_tracking", systemImage: "camera.viewfinder")
+                }
+                .accessibilityIdentifier("openTracking")
+            }
+
             if let t = link.latest {
                 Section {
                     HStack(alignment: .center, spacing: 20) {
@@ -55,13 +81,6 @@ struct TelemetryView: View {
             }
 
             Section("link") {
-                LabeledContent("link_status") {
-                    HStack(spacing: 6) {
-                        Circle().fill(Fmt.statusColor(link.linkStatus)).frame(width: 10, height: 10)
-                        Text(Fmt.statusKey(link.linkStatus))
-                    }
-                }
-                .probe("linkStatus", link.linkStatus.rawValue)
                 LabeledContent("connection") { Text(Fmt.stateKey(link.state)) }
                 LabeledContent("last_packet_age") {
                     Text(verbatim: link.health.age(now: link.now).map { "\(Fmt.num($0, 1)) s" } ?? "—").monospacedDigit()
@@ -70,7 +89,6 @@ struct TelemetryView: View {
                     Text(verbatim: link.health.rateHz(now: link.now).map { "\(Fmt.num($0, 2)) Hz" } ?? "—")
                         .monospacedDigit()
                 }
-                .probe("rateValue", link.health.rateHz(now: link.now).map { Fmt.num($0, 2) } ?? "")
                 LabeledContent("longest_gap") {
                     Text(verbatim: "\(Fmt.num(link.health.longestGap, 2)) s").monospacedDigit()
                 }

@@ -12,3 +12,6 @@ Payload/
 .DS_Store
 *.pdf
 *.md
+ThirdParty/
+!markers/*.pdf
+__pycache__/
