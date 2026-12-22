@@ -10,8 +10,8 @@ packages:
     path: Engine
 settings:
   base:
-    MARKETING_VERSION: "0.1.0"     # her IPA'da artar
-    CURRENT_PROJECT_VERSION: "1"   # her IPA'da +1
+    MARKETING_VERSION: "0.2.0"     # her IPA'da artar
+    CURRENT_PROJECT_VERSION: "2"   # her IPA'da +1
     SWIFT_VERSION: "5.0"
 targets:
   MDPEval:
@@ -30,6 +30,28 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: "MDP Evaluator"
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
-        # İzin metinleri fazlarla eklenir: P2 NSBluetoothAlwaysUsageDescription, P3 NSCameraUsageDescription
+        INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth is used to receive tilt and charging data from the robot. The app never sends commands."
+        # P3: NSCameraUsageDescription
         CODE_SIGN_STYLE: Manual
         CODE_SIGNING_ALLOWED: NO
+  MDPEvalUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - AppUITests
+    dependencies:
+      - target: MDPEval
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: edu.ytu.mdp.eval.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: MDPEval
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  MDPEval:
+    build:
+      targets:
+        MDPEval: all
+    test:
+      targets:
+        - MDPEvalUITests

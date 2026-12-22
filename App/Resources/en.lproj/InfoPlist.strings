@@ -1,1 +1,2 @@
 "CFBundleDisplayName" = "MDP Evaluator";
+"NSBluetoothAlwaysUsageDescription" = "Bluetooth is used to receive tilt and charging data from the robot. The app never sends commands.";
