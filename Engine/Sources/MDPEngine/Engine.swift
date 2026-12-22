@@ -1,4 +1,4 @@
-/// Değerlendirme motoru. P1'de protokol, P4'te görev kuralları eklenir.
+/// Değerlendirme motoru sürümü (raporlara ve "Hakkında" ekranına yazılır). Uygulama sürümüyle birlikte artırılır.
 public enum Engine {
-    public static let version = "0.1.0"
+    public static let version = "0.5.0"
 }

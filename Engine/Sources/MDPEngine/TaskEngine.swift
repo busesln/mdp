@@ -50,6 +50,7 @@ public struct TaskRules: Codable, Sendable, Equatable {
     public var integratedMinTurnDeg = 45.0
     public var integratedTimeoutS = 180.0
     public var minVisionCoverage = 0.7     // robotun görüldüğü kare oranı
+    public static let linkMaxGapS = 2.0    // şartname §5.2: bağlantı 2 s'den fazla kesilmez
     public var tipOverDeg = 30.0           // |eğim| bunu aşarsa devrildi
     public init() {}
 }
@@ -143,6 +144,11 @@ public struct TaskSession: Sendable {
     private var targetTurnDeg: Double?
     private var reachedApproachAt: Double?
     private var lastT = 0.0
+    // telemetri bağlantısı (şartname §5.2: 1 Hz, 2 s'den fazla kesilmez)
+    private var lastTelemetryT: Double?
+    private var telemetryCount = 0
+    private var telemetryMaxGap = 0.0
+    private var telemetryGapsOver2s = 0
 
     public init(kind: TaskKind, rules: TaskRules = TaskRules(), guidanceDirection: GuidanceDirection = .forward) {
         self.kind = kind
@@ -184,6 +190,13 @@ public struct TaskSession: Sendable {
 
     public mutating func addTelemetry(_ p: Telemetry, at t: Double) {
         lastT = max(lastT, t)
+        if let last = lastTelemetryT {
+            let gap = t - last
+            telemetryMaxGap = max(telemetryMaxGap, gap)
+            if gap > TaskRules.linkMaxGapS { telemetryGapsOver2s += 1 }
+        }
+        lastTelemetryT = t
+        telemetryCount += 1
         let tilt = p.tiltDeg
         maxAbsTilt = max(maxAbsTilt, abs(tilt), abs(p.tiltPeakDeg))
         tiltLog.append((t, tilt))
@@ -298,6 +311,18 @@ public struct TaskSession: Sendable {
             c.append(contentsOf: chargeCriteria(notes: &notes, metrics: &metrics))
         }
 
+        // Telemetri bağlantısı (karar kriteri değil; raporda kanıt): koşu sonundaki susma da sayılır.
+        let tailGap = lastTelemetryT.map { t - $0 } ?? t
+        let maxGap = max(telemetryMaxGap, tailGap)
+        let gaps = telemetryGapsOver2s + (tailGap > TaskRules.linkMaxGapS ? 1 : 0)
+        metrics["telemetry_packets"] = Double(telemetryCount)
+        metrics["telemetry_max_gap_s"] = maxGap
+        metrics["telemetry_gaps_over_2s"] = Double(gaps)
+        if telemetryCount == 0 {
+            notes.append("no telemetry received from robot during the run")
+        } else if gaps > 0 {
+            notes.append("telemetry link interrupted > 2 s \(gaps) time(s); longest gap \(sec(maxGap))")
+        }
         if reason == .timeout { notes.append("ended by timeout") }
         return TaskResult(task: kind, passed: c.allSatisfy(\.passed), durationS: t, endedBy: reason,
                           criteria: c, metrics: metrics, notes: notes)

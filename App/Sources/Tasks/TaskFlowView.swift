@@ -56,6 +56,7 @@ struct TaskSetupView: View {
                 CheckRow(key: "ready_camera", ok: tracking.status == .running, detail: nil)
                 CheckRow(key: "check_floor", ok: tracking.snapshot.floorLocked, detail: nil)
                 CheckRow(key: "check_robot", ok: tracking.snapshot.robotVisible, detail: nil)
+                CheckRow(key: "ready_robot_still", ok: tracking.snapshot.state == .stationary, detail: nil)
                 if !allReady {
                     Text("ready_warning").font(.footnote).foregroundStyle(.orange)
                 }
@@ -79,7 +80,7 @@ struct TaskSetupView: View {
 
     private var allReady: Bool {
         link.linkStatus == .ok && tracking.status == .running && tracking.snapshot.floorLocked
-            && tracking.snapshot.robotVisible
+            && tracking.snapshot.robotVisible && tracking.snapshot.state == .stationary
     }
 }
 

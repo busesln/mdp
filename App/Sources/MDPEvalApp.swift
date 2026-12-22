@@ -19,6 +19,8 @@ struct MDPEvalApp: App {
                 .environmentObject(tracking)
                 .environmentObject(runner)
                 .onAppear {
+                    // Test boyunca (3 dk'ya kadar) ekran kilitlenmesin: kamera + Bluetooth durur, kayıt yarıda kalır.
+                    UIApplication.shared.isIdleTimerDisabled = true
                     let tr = tracking, run = runner
                     run.attach(tracking: tr)
                     // Robot telemetrisi -> kamera takibi (toparlanma) + görev oturumu (şarj/eğim kararı)
