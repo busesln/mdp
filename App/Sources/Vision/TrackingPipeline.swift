@@ -12,6 +12,8 @@ struct SeenMarker: Identifiable, Equatable {
 
 /// Arayüze gönderilen anlık özet.
 struct TrackingSnapshot: Equatable {
+    /// Karenin zamanı (host saati, s).
+    var time: Double = 0
     var markers: [SeenMarker] = []
     var floorLocked = false
     var floorVisible = false
@@ -29,6 +31,7 @@ struct TrackingSnapshot: Equatable {
     var totalTurnDeg: Double = 0
     var robotToStationCm: Double?
     var boxStatus: BoxStatus = .unknown
+    var boxFell = false
     var cameraTiltDeg: Double?
     var fps: Double = 0
     var analysisMs: Double = 0
@@ -51,6 +54,7 @@ final class TrackingPipeline {
     private let lock = NSLock()
     private var resetRequested = false
     private var unlockFloorRequested = false
+    private var forcePublish = false
 
     #if !targetEnvironment(simulator)
     private let detector = MDPArucoDetector(markerSizes: MarkerConfig.sizesCm.reduce(into: [:]) {
@@ -114,9 +118,11 @@ final class TrackingPipeline {
         tracker.tick(now: t)
         box.tick(now: t)
 
-        guard t - lastPublish >= 1.0 / 15 else { return }
+        guard t - lastPublish >= 1.0 / 15 || forcePublish else { return }
+        forcePublish = false
         lastPublish = t
         var s = TrackingSnapshot()
+        s.time = t
         s.markers = seen
         s.floorLocked = floor != nil
         s.floorVisible = poses[MarkerConfig.floorID] != nil
@@ -134,6 +140,7 @@ final class TrackingPipeline {
         s.totalTurnDeg = tracker.totalTurnDeg
         if let r = s.robot, let st = station { s.robotToStationCm = r.distance(to: st) }
         s.boxStatus = box.status
+        s.boxFell = box.fellLatched
         s.cameraTiltDeg = camTilt
         s.fps = Double(frameTimes.count)
         s.analysisMs = lastAnalysisMs
@@ -147,7 +154,7 @@ final class TrackingPipeline {
         let unlock = unlockFloorRequested; unlockFloorRequested = false
         lock.unlock()
         for (deg, t) in tilts { tracker.addTilt(deg, at: t) }
-        if reset || unlock { tracker = MotionTracker(); box = BoxMonitor() }
+        if reset || unlock { tracker = MotionTracker(); box = BoxMonitor(); forcePublish = true }
         if unlock { floor = nil; floorSamples.removeAll(); station = nil }
     }
 }

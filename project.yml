@@ -10,8 +10,8 @@ packages:
     path: Engine
 settings:
   base:
-    MARKETING_VERSION: "0.3.0"     # her IPA'da artar
-    CURRENT_PROJECT_VERSION: "3"   # her IPA'da +1
+    MARKETING_VERSION: "0.4.0"     # her IPA'da artar
+    CURRENT_PROJECT_VERSION: "4"   # her IPA'da +1
     SWIFT_VERSION: "5.0"
 targets:
   MDPEval:

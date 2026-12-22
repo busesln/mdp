@@ -4,16 +4,22 @@ import SwiftUI
 struct MDPEvalApp: App {
     @StateObject private var link = LinkViewModel()
     @StateObject private var tracking = TrackingViewModel()
+    @StateObject private var runner = TaskRunViewModel()
 
     var body: some Scene {
         WindowGroup {
             RootView()
                 .environmentObject(link)
                 .environmentObject(tracking)
+                .environmentObject(runner)
                 .onAppear {
-                    // Robot eğimi -> kamera takibi (toparlanma durumu için)
-                    let tr = tracking
-                    link.onTelemetry = { t in tr.feedTilt(t.tiltDeg) }
+                    let tr = tracking, run = runner
+                    run.attach(tracking: tr)
+                    // Robot telemetrisi -> kamera takibi (toparlanma) + görev oturumu (şarj/eğim kararı)
+                    link.onTelemetry = { t in
+                        tr.feedTilt(t.tiltDeg)
+                        run.feedTelemetry(t)
+                    }
                 }
         }
     }
