@@ -19,11 +19,13 @@ struct TelemetryView: View {
                     .probe("linkStatus", link.linkStatus.rawValue)
                     Spacer()
                     // 2 s'yi aşan kesinti sayısı (şartname §5.2) — kalıcı sayaç
-                    Label(title: { Text(verbatim: "\(link.health.interruptions)") },
-                          icon: { Image(systemName: "exclamationmark.triangle") })
-                        .font(.subheadline).monospacedDigit()
-                        .foregroundStyle(link.health.interruptions > 0 ? .red : .secondary)
-                        .probe("interruptionCount", "\(link.health.interruptions)")
+                    HStack(spacing: 4) {
+                        Image(systemName: "exclamationmark.triangle")
+                        Text(verbatim: "\(link.health.interruptions)")
+                    }
+                    .font(.subheadline).monospacedDigit()
+                    .foregroundStyle(link.health.interruptions > 0 ? .red : .secondary)
+                    .probe("interruptionCount", "\(link.health.interruptions)")
                     Text(verbatim: link.health.rateHz(now: link.now).map { "\(Fmt.num($0, 2)) Hz" } ?? "— Hz")
                         .font(.subheadline).monospacedDigit()
                         .probe("rateValue", link.health.rateHz(now: link.now).map { Fmt.num($0, 2) } ?? "")
