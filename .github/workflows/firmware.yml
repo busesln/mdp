@@ -13,7 +13,7 @@ jobs:
     name: protocol.h test vector (C + C++)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
       - name: C test
         working-directory: protocol/test
         run: |
@@ -24,12 +24,16 @@ jobs:
     name: Compile robot mock firmware (ESP32)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - name: Install arduino-cli + ESP32 core
+      - uses: actions/checkout@v5
+      - uses: arduino/setup-arduino-cli@v2
+      - name: Cache ESP32 core
+        uses: actions/cache@v4
+        with:
+          path: ~/.arduino15
+          key: arduino15-esp32-${{ runner.os }}-v1
+      - name: Install ESP32 core
         run: |
-          curl -fsSL https://raw.githubusercontent.com/arduino/arduino-cli/master/install.sh | BINDIR=$HOME/bin sh
-          echo "$HOME/bin" >> "$GITHUB_PATH"
-          $HOME/bin/arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
-          $HOME/bin/arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
+          arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
       - name: Compile
         run: arduino-cli compile --fqbn esp32:esp32:esp32 --library protocol --warnings default firmware/robot_mock
