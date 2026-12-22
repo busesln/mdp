@@ -28,11 +28,23 @@ struct TelemetryView: View {
 
             Section {
                 NavigationLink {
+                    TaskFlowView()
+                } label: {
+                    Label("open_tasks", systemImage: "flag.checkered")
+                }
+                .accessibilityIdentifier("openTasks")
+                NavigationLink {
                     TrackingView()
                 } label: {
                     Label("open_tracking", systemImage: "camera.viewfinder")
                 }
                 .accessibilityIdentifier("openTracking")
+                NavigationLink {
+                    HistoryView()
+                } label: {
+                    Label("history", systemImage: "clock.arrow.circlepath")
+                }
+                .accessibilityIdentifier("openHistory")
             }
 
             if let t = link.latest {

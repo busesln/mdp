@@ -104,4 +104,36 @@ final class LinkUITests: XCTestCase {
         XCTAssertEqual(value(el(app, "motionState")), "unknown")
         screenshot("5-tracking-simulator")
     }
+
+    /// P4 akışı: görev seç -> Start (zamanlayıcı) -> End -> gerekçeli sonuç.
+    /// Simülatörde kamera yok -> robot görülmez -> FAIL ("vision_coverage") beklenir.
+    func testTaskFlowStartEndShowsReasonedResult() {
+        let app = launch("staticBalance", autoConfirm: true)
+        let open = el(app, "openTasks")
+        XCTAssertTrue(open.waitForExistence(timeout: 15), "Testler bağlantısı görünmedi")
+        open.tap()
+        let start = el(app, "startTest")
+        XCTAssertTrue(start.waitForExistence(timeout: 5), "Start Test butonu yok")
+        start.tap()
+
+        let elapsed = el(app, "elapsed")
+        XCTAssertTrue(elapsed.waitForExistence(timeout: 5), "zamanlayıcı görünmedi")
+        RunLoop.current.run(until: Date().addingTimeInterval(3))
+        let t = Double(value(elapsed)) ?? 0
+        XCTAssertGreaterThan(t, 2.0, "zamanlayıcı ilerlemiyor: \(t)")
+        XCTAssertLessThan(t, 6.0, "zamanlayıcı fazla hızlı: \(t)")
+        screenshot("6-running")
+
+        el(app, "endTest").tap()
+        let verdict = el(app, "resultVerdict")
+        XCTAssertTrue(verdict.waitForExistence(timeout: 5), "sonuç ekranı görünmedi")
+        XCTAssertEqual(value(verdict), "fail")
+        let cov = el(app, "crit_vision_coverage")
+        XCTAssertTrue(cov.exists, "gerekçe (kamera kapsamı) gösterilmedi")
+        XCTAssertEqual(value(cov), "fail")
+        screenshot("7-result")
+
+        el(app, "newTest").tap()
+        XCTAssertTrue(el(app, "startTest").waitForExistence(timeout: 5), "yeni test için kurulum ekranına dönmedi")
+    }
 }

@@ -15,14 +15,23 @@ final class TrackingViewModel: ObservableObject {
     }
 
     let camera = CameraController()
+    let recorder = VideoRecorder()
     private let pipeline = TrackingPipeline()
+    /// Her yeni özet için (görev oturumu besler).
+    var onSnapshot: (@MainActor (TrackingSnapshot) -> Void)?
 
     init() {
         pipeline.onSnapshot = { [weak self] s in
-            Task { @MainActor in self?.snapshot = s }
+            Task { @MainActor in
+                self?.snapshot = s
+                self?.onSnapshot?(s)
+            }
         }
-        let p = pipeline
-        camera.onFrame = { pb, t, k, _ in p.process(pb, time: t, intrinsics: k) }
+        let p = pipeline, rec = recorder
+        camera.onFrame = { pb, t, k, sb in
+            p.process(pb, time: t, intrinsics: k)
+            rec.append(sb)
+        }
     }
 
     func start() async {
@@ -49,9 +58,12 @@ final class TrackingViewModel: ObservableObject {
 
     /// Robot telemetrisinden eğim (toparlanma tespiti). Kamera kareleriyle aynı saat tabanı (host clock).
     func feedTilt(_ deg: Double) {
-        pipeline.addTilt(deg, at: CMClockGetTime(CMClockGetHostTimeClock()).seconds)
+        pipeline.addTilt(deg, at: hostNow())
     }
 
     func resetMeasurement() { pipeline.resetMotion() }
     func relearnFloor() { pipeline.relearnFloor() }
 }
+
+/// Tüm görev zamanlaması için tek saat: host saati (kamera kare zaman damgalarıyla aynı taban), s.
+func hostNow() -> Double { CMClockGetTime(CMClockGetHostTimeClock()).seconds }

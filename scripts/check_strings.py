@@ -61,7 +61,12 @@ def enum_cases(file, name):
     text = (eng / file).read_text()
     body = re.search(r'enum ' + name + r'[^{]*\{(.*?)\n\}', text, re.S).group(1)
     return re.findall(r'case (\w+)', body)
-for prefix, file, name in (("motion_", "MotionTracker.swift", "MotionState"),
+tasktext = (eng / "TaskEngine.swift").read_text()
+used.update("crit_" + c for c in re.findall(r'Criterion\("(\w+)"', tasktext))
+for prefix, file, name in (("task_", "TaskEngine.swift", "TaskKind"),
+                           ("taskdesc_", "TaskEngine.swift", "TaskKind"),
+                           ("ended_", "TaskEngine.swift", "EndReason"),
+                           ("motion_", "MotionTracker.swift", "MotionState"),
                            ("dir_", "MotionTracker.swift", "MotionDirection"),
                            ("box_", "BoxMonitor.swift", "BoxStatus")):
     used.update(prefix + c for c in enum_cases(file, name))
