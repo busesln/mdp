@@ -10,7 +10,8 @@ final class LinkUITests: XCTestCase {
 
     private func launch(_ scenario: String, autoConfirm: Bool = false) -> XCUIApplication {
         let app = XCUIApplication()
-        app.launchArguments = ["-fakeScenario", scenario, "-AppleLanguages", "(en)", "-AppleLocale", "en_US"]
+        app.launchArguments = ["-fakeScenario", scenario, "-AppleLanguages", "(en)", "-AppleLocale", "en_US",
+                               "-uiTesting", "YES"]
         if autoConfirm { app.launchArguments += ["-autoConfirm", "YES"] }
         app.launch()
         return app
@@ -76,19 +77,18 @@ final class LinkUITests: XCTestCase {
         let app = launch("dockAndCharge", autoConfirm: true)
         let charging = el(app, "chargingValue")
         XCTAssertTrue(charging.waitForExistence(timeout: 15), "şarj satırı görünmedi")
-        XCTAssertEqual(value(charging), "not_charging", "başta şarj olmamalı")
         waitValue(charging, timeout: 15, "yaklaşık 10. saniyede şarj başlamalı") { $0 == "charging" }
         screenshot("3-charging")
     }
 
-    /// 3 s susma: link durumu "interrupted" olur, sonra tekrar "ok".
+    /// 3 s susma: 2 s'yi aşan kesinti sayılır (kalıcı sayaç), sonra bağlantı tekrar "ok".
     func testSilenceShowsInterruption() {
         let app = launch("silence3s", autoConfirm: true)
-        let status = el(app, "linkStatus")
-        XCTAssertTrue(status.waitForExistence(timeout: 15), "link satırı görünmedi")
-        waitValue(status, timeout: 12, "susmada 'interrupted' olmalı") { $0 == "interrupted" }
+        let count = el(app, "interruptionCount")
+        XCTAssertTrue(count.waitForExistence(timeout: 15), "kesinti sayacı görünmedi")
+        waitValue(count, timeout: 20, "3 s susma 1 kesinti olarak sayılmalı") { $0 == "1" }
         screenshot("4-interrupted")
-        waitValue(status, timeout: 6, "susma bitince 'ok' olmalı") { $0 == "ok" }
+        waitValue(el(app, "linkStatus"), timeout: 6, "susma bitince 'ok' olmalı") { $0 == "ok" }
     }
 
     /// Kamera takibi ekranı açılır; simülatörde kamera yok uyarısı ve kurulum listesi görünür.

@@ -1,10 +1,16 @@
 import SwiftUI
+import UIKit
 
 @main
 struct MDPEvalApp: App {
     @StateObject private var link = LinkViewModel()
     @StateObject private var tracking = TrackingViewModel()
     @StateObject private var runner = TaskRunViewModel()
+
+    init() {
+        // UI testleri (-uiTesting YES): animasyonsuz, daha hızlı ve kararlı.
+        if UserDefaults.standard.bool(forKey: "uiTesting") { UIView.setAnimationsEnabled(false) }
+    }
 
     var body: some Scene {
         WindowGroup {
