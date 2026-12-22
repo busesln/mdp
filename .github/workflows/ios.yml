@@ -11,9 +11,16 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  lint:
+    name: Localization check (EN/TR)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: python3 scripts/check_strings.py
+
   engine-tests:
     name: Engine tests (Swift, Linux)
-    # Linux dakikası 1x sayılır (macOS 10x). Engine Apple framework'ü kullanmadığı için Linux'ta çalışır.
+    # Engine Apple framework'ü kullanmadığı için Linux'ta çalışır (hızlı, ucuz).
     runs-on: ubuntu-latest
     container: swift:6.0
     steps:
@@ -22,9 +29,9 @@ jobs:
         working-directory: Engine
         run: swift test
 
-  build-ipa:
-    name: Build unsigned IPA
-    needs: engine-tests
+  app:
+    name: UI tests (simulator) + unsigned IPA
+    needs: [lint, engine-tests]
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v5
@@ -35,14 +42,69 @@ jobs:
       - name: Generate Xcode project
         run: xcodegen generate
 
-      - name: Build for simulator (compile check)
+      - name: Pick iPhone simulator
+        id: sim
         run: |
-          xcodebuild build \
+          ID=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          d = json.load(sys.stdin)["devices"]
+          ios = sorted((k for k in d if "iOS" in k), reverse=True)
+          for rt in ios:
+              for dev in d[rt]:
+                  if dev["name"].startswith("iPhone") and dev.get("isAvailable", True):
+                      print(dev["udid"]); sys.exit()
+          ')
+          echo "Simulator: $ID"
+          echo "id=$ID" >> "$GITHUB_OUTPUT"
+
+      - name: UI tests on simulator (FakeSource)
+        run: |
+          xcodebuild test \
             -project MDPEval.xcodeproj -scheme MDPEval \
-            -configuration Debug \
-            -destination 'generic/platform=iOS Simulator' \
+            -destination "id=${{ steps.sim.outputs.id }}" \
             -derivedDataPath build/sim \
+            -resultBundlePath build/UITests.xcresult \
             CODE_SIGNING_ALLOWED=NO -quiet
+
+      - name: Screenshots (EN + TR)
+        if: always()
+        run: |
+          set -x
+          ID=${{ steps.sim.outputs.id }}
+          APP=build/sim/Build/Products/Debug-iphonesimulator/MDPEval.app
+          mkdir -p screenshots
+          xcrun simctl boot "$ID" 2>/dev/null || true
+          xcrun simctl install "$ID" "$APP"
+          shot() { # dil senaryo dosya bekleme
+            xcrun simctl terminate "$ID" edu.ytu.mdp.eval 2>/dev/null || true
+            xcrun simctl launch "$ID" edu.ytu.mdp.eval -fakeScenario "$2" -autoConfirm YES -AppleLanguages "($1)"
+            sleep "$4"
+            xcrun simctl io "$ID" screenshot "screenshots/$3"
+          }
+          shot en staticBalance telemetry-en.png 8
+          shot tr staticBalance telemetry-tr.png 8
+          shot tr dockAndCharge charging-tr.png 13
+          xcrun simctl terminate "$ID" edu.ytu.mdp.eval 2>/dev/null || true
+          xcrun simctl launch "$ID" edu.ytu.mdp.eval -fakeScenario staticBalance -AppleLanguages "(tr)"
+          sleep 4
+          xcrun simctl io "$ID" screenshot screenshots/connect-tr.png
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: screenshots/
+          retention-days: 30
+
+      - name: Zip test results
+        if: failure()
+        run: cd build && zip -qry UITests.xcresult.zip UITests.xcresult
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: UITests-xcresult
+          path: build/UITests.xcresult.zip
+          retention-days: 7
 
       - name: Build for device (unsigned, Release)
         run: |
