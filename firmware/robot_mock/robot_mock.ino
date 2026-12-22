@@ -19,6 +19,8 @@
 #include <BLEServer.h>
 #include <BLEUtils.h>
 #include <BLE2902.h>
+#include <esp_mac.h>     // esp_read_mac (core 3.x / IDF 5)
+#include <esp_random.h>  // esp_random
 #include <protocol.h>
 
 static const int BOOT_PIN = 0;

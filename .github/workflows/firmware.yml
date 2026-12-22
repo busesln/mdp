@@ -36,4 +36,12 @@ jobs:
           arduino-cli core update-index --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
           arduino-cli core install esp32:esp32 --additional-urls https://espressif.github.io/arduino-esp32/package_esp32_index.json
       - name: Compile
-        run: arduino-cli compile --fqbn esp32:esp32:esp32 --library protocol --warnings default firmware/robot_mock
+        run: |
+          set +e
+          arduino-cli compile --fqbn esp32:esp32:esp32 --library protocol --warnings default firmware/robot_mock 2>&1 | tee compile.log
+          rc=${PIPESTATUS[0]}
+          if [ "$rc" -ne 0 ]; then
+            # Derleyici hatalarını açık "annotation" olarak yayınla (log'a giriş gerektirmeden okunabilsin)
+            grep -E "error|Error" compile.log | head -20 | while IFS= read -r line; do echo "::error title=compile::${line}"; done
+          fi
+          exit $rc
