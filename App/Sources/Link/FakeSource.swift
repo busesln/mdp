@@ -54,7 +54,10 @@ final class FakeSource: TelemetrySource {
     private func tick() {
         let now = monotonicNow()
         for p in robot.advance(to: now - startedAt) {
-            onEvent?(.packet(p, receivedAt: now))
+            // Varış zamanı = paketin robot saatindeki üretim anı (gerçek BLE'deki gibi).
+            // Zamanlayıcı gecikince (yavaş simülatör) biriken paketler aynı ana damgalanıp hız yanlış ölçülmesin.
+            let arrival = min(now, startedAt + Double(p.robotTimeMs) / 1000)
+            onEvent?(.packet(p, receivedAt: arrival))
         }
     }
 }
