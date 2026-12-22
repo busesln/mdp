@@ -39,8 +39,12 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
-      - name: Install XcodeGen
-        run: brew install xcodegen
+      - name: Install XcodeGen 2.49.1 (release binary; brew Intel'de çok yavaş)
+        run: |
+          curl -fsSL -o /tmp/xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q /tmp/xcodegen.zip -d /tmp
+          echo "/tmp/xcodegen/bin" >> "$GITHUB_PATH"
+          /tmp/xcodegen/bin/xcodegen --version
 
       - name: Cache OpenCV
         id: ocv
@@ -167,7 +171,7 @@ jobs:
 
       - name: Package IPA (Sideloadly re-signs with the phone owner's Apple ID)
         id: ipa
-        if: steps.device.outcome == 'success'
+        if: always() && steps.device.outcome == 'success'
         run: |
           APP=build/device/Build/Products/Release-iphoneos/MDPEval.app
           VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
@@ -179,7 +183,7 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
-        if: steps.ipa.outcome == 'success'
+        if: always() && steps.ipa.outcome == 'success'
         with:
           name: ${{ steps.ipa.outputs.name }}
           path: |

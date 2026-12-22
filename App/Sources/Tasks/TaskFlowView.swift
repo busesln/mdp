@@ -147,7 +147,7 @@ struct Metric: View {
     }
 }
 
-/// Sonuç: PASS/FAIL + kriterler (ölçülen / gereken).
+/// Sonuç: PASS/FAIL + kriterler (ölçülen / gereken) + mühür (QR, hash) + paylaşım.
 struct ResultView: View {
     @EnvironmentObject var runner: TaskRunViewModel
     let record: RunRecord
@@ -158,53 +158,77 @@ struct ResultView: View {
         List {
             Section {
                 VStack(spacing: 8) {
-                    Image(systemName: record.result.passed ? "checkmark.seal.fill" : "xmark.octagon.fill")
+                    Image(systemName: record.passed ? "checkmark.seal.fill" : "xmark.octagon.fill")
                         .font(.system(size: 56))
-                        .foregroundStyle(record.result.passed ? .green : .red)
-                    Text(LocalizedStringKey(record.result.passed ? "result_pass" : "result_fail"))
-                        .font(.largeTitle.bold())
-                    Text(LocalizedStringKey("task_" + record.task.rawValue)).font(.headline)
-                    Text(verbatim: "\(Fmt.num(record.result.durationS, 1)) s · ")
-                        + Text(LocalizedStringKey("ended_" + record.result.endedBy.rawValue))
+                        .foregroundStyle(record.passed ? .green : .red)
+                    Text(LocalizedStringKey(verdictKey)).font(.largeTitle.bold())
+                    Text(LocalizedStringKey("task_" + (record.task?.rawValue ?? "unknown"))).font(.headline)
+                    if let r = record.result {
+                        Text(verbatim: "\(Fmt.num(r.durationS, 1)) s · ")
+                            + Text(LocalizedStringKey("ended_" + r.endedBy.rawValue))
+                    }
                 }
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 8)
                 .accessibilityElement(children: .combine)
                 .accessibilityIdentifier("resultVerdict")
-                .accessibilityValue(Text(verbatim: record.result.passed ? "pass" : "fail"))
+                .accessibilityValue(Text(verbatim: record.verdict.lowercased()))
             }
 
-            Section("criteria") {
-                ForEach(record.result.criteria, id: \.id) { c in
-                    HStack(alignment: .top) {
-                        Image(systemName: c.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
-                            .foregroundStyle(c.passed ? .green : .red)
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text(LocalizedStringKey("crit_" + c.id)).font(.subheadline.weight(.semibold))
-                            Text(verbatim: c.measured).font(.callout.monospacedDigit())
-                            (Text("required") + Text(verbatim: ": \(c.required)"))
-                                .font(.caption).foregroundStyle(.secondary)
+            if let r = record.result {
+                Section("criteria") {
+                    ForEach(r.criteria, id: \.id) { c in
+                        HStack(alignment: .top) {
+                            Image(systemName: c.passed ? "checkmark.circle.fill" : "xmark.circle.fill")
+                                .foregroundStyle(c.passed ? .green : .red)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(LocalizedStringKey("crit_" + c.id)).font(.subheadline.weight(.semibold))
+                                Text(verbatim: c.measured).font(.callout.monospacedDigit())
+                                (Text("required") + Text(verbatim: ": \(c.required)"))
+                                    .font(.caption).foregroundStyle(.secondary)
+                            }
                         }
+                        .accessibilityElement(children: .combine)
+                        .accessibilityIdentifier("crit_\(c.id)")
+                        .accessibilityValue(Text(verbatim: c.passed ? "pass" : "fail"))
                     }
-                    .accessibilityElement(children: .combine)
-                    .accessibilityIdentifier("crit_\(c.id)")
-                    .accessibilityValue(Text(verbatim: c.passed ? "pass" : "fail"))
                 }
-            }
-
-            if !record.result.notes.isEmpty {
-                Section("notes") {
-                    ForEach(record.result.notes, id: \.self) { Text(verbatim: $0).font(.footnote) }
+                if !r.notes.isEmpty {
+                    Section("notes") {
+                        ForEach(r.notes, id: \.self) { Text(verbatim: $0).font(.footnote) }
+                    }
                 }
             }
 
             Section {
+                VStack(spacing: 6) {
+                    QRCodeView(text: record.qrPayload).frame(width: 200, height: 200)
+                    Text("qr_hint").font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.center)
+                }
+                .frame(maxWidth: .infinity)
+                .accessibilityElement(children: .combine)
+                .accessibilityIdentifier("recordQR")
+                .accessibilityValue(Text(verbatim: record.qrPayload))
+                LabeledContent("record_no") { Text(verbatim: "#\(record.seq)").monospacedDigit() }
                 LabeledContent("started_at") { Text(record.startedAt, style: .time) }
+                LabeledContent("manifest_hash") {
+                    Text(verbatim: String(record.manifestSha256.prefix(16)) + "…").font(.caption.monospaced())
+                }
+            } header: {
+                Text("seal")
+            } footer: {
+                Text("seal_footer")
+            }
+
+            Section {
                 if let url = record.videoURL {
                     Button { share = ShareItem(url: url) } label: { Label("share_video", systemImage: "film") }
                 } else {
                     LabeledContent("video") { Text("no_video").foregroundStyle(.secondary) }
                 }
+                Button {
+                    if let zip = RecordZipper.zip(record.dir) { share = ShareItem(url: zip) }
+                } label: { Label("share_record_zip", systemImage: "doc.zipper") }
             }
         }
         .sheet(item: $share) { ActivityView(items: [$0.url]) }
@@ -217,6 +241,14 @@ struct ResultView: View {
             }
         }
     }
+
+    private var verdictKey: String {
+        switch record.verdict {
+        case "PASS": return "result_pass"
+        case "FAIL": return "result_fail"
+        default: return "result_aborted"
+        }
+    }
 }
 
 struct HistoryView: View {
@@ -224,26 +256,38 @@ struct HistoryView: View {
 
     var body: some View {
         List {
-            if runner.history.isEmpty {
-                Text("no_runs").foregroundStyle(.secondary)
-            }
-            ForEach(runner.history) { rec in
+            Section {
                 NavigationLink {
-                    ResultView(record: rec, showNewTest: false)
+                    VerifyView()
                 } label: {
-                    HStack {
-                        Image(systemName: rec.result.passed ? "checkmark.seal.fill" : "xmark.octagon.fill")
-                            .foregroundStyle(rec.result.passed ? .green : .red)
-                        VStack(alignment: .leading) {
-                            Text(LocalizedStringKey("task_" + rec.task.rawValue))
-                            Text(rec.startedAt, style: .time).font(.caption).foregroundStyle(.secondary)
+                    Label("verify_all", systemImage: "checkmark.shield")
+                }
+                .accessibilityIdentifier("openVerify")
+            }
+            Section {
+                if runner.history.isEmpty {
+                    Text("no_runs").foregroundStyle(.secondary)
+                }
+                ForEach(runner.history) { rec in
+                    NavigationLink {
+                        ResultView(record: rec, showNewTest: false)
+                    } label: {
+                        HStack {
+                            Image(systemName: rec.passed ? "checkmark.seal.fill" : "xmark.octagon.fill")
+                                .foregroundStyle(rec.passed ? .green : .red)
+                            VStack(alignment: .leading) {
+                                Text(LocalizedStringKey("task_" + (rec.task?.rawValue ?? "unknown")))
+                                Text(rec.startedAt, style: .date) + Text(verbatim: " ") + Text(rec.startedAt, style: .time)
+                            }
+                            .font(.subheadline)
+                            Spacer()
+                            Text(verbatim: "#\(rec.seq)").foregroundStyle(.secondary).monospacedDigit()
                         }
-                        Spacer()
-                        Text(verbatim: "\(Fmt.num(rec.result.durationS, 1)) s").monospacedDigit()
                     }
                 }
             }
         }
         .navigationTitle(Text("history"))
+        .onAppear { runner.reloadHistory() }
     }
 }

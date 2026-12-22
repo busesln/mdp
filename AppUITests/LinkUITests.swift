@@ -136,4 +136,36 @@ final class LinkUITests: XCTestCase {
         el(app, "newTest").tap()
         XCTAssertTrue(el(app, "startTest").waitForExistence(timeout: 5), "yeni test için kurulum ekranına dönmedi")
     }
+
+    /// P5: koşu mühürlenir (QR), geçmişte görünür ve "Doğrula" tüm kayıtları sağlam bulur.
+    func testRecordIsSealedAndVerifies() {
+        let app = launch("staticBalance", autoConfirm: true)
+        el(app, "openTasks").tap()
+        let start = el(app, "startTest")
+        XCTAssertTrue(start.waitForExistence(timeout: 10))
+        start.tap()
+        XCTAssertTrue(el(app, "endTest").waitForExistence(timeout: 5))
+        RunLoop.current.run(until: Date().addingTimeInterval(2))
+        el(app, "endTest").tap()
+
+        let verdict = el(app, "resultVerdict")
+        XCTAssertTrue(verdict.waitForExistence(timeout: 15), "mühürlenmiş sonuç görünmedi")
+        let qr = el(app, "recordQR")
+        for _ in 0..<4 where !qr.exists { app.swipeUp() }
+        XCTAssertTrue(qr.exists, "QR yok")
+        XCTAssertTrue(value(qr).hasPrefix("MDP1|"), "QR içeriği: \(value(qr))")
+        XCTAssertTrue(value(qr).contains("|staticBalance|FAIL|"), "QR içeriği: \(value(qr))")
+        screenshot("8-sealed")
+
+        // Telemetri paneline dön -> Geçmiş -> Doğrula
+        app.navigationBars.buttons.element(boundBy: 0).tap()
+        let history = el(app, "openHistory")
+        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        history.tap()
+        el(app, "openVerify").tap()
+        let status = el(app, "verifyStatus")
+        XCTAssertTrue(status.waitForExistence(timeout: 20), "doğrulama sonucu görünmedi")
+        XCTAssertEqual(value(status), "ok", "kayıtlar sağlam olmalı")
+        screenshot("9-verified")
+    }
 }
