@@ -39,6 +39,21 @@ jobs:
       - name: Install XcodeGen
         run: brew install xcodegen
 
+      - name: Cache OpenCV
+        id: ocv
+        uses: actions/cache@v4
+        with:
+          path: ThirdParty/opencv2.framework
+          key: opencv-ios-4.14.0
+
+      - name: Fetch OpenCV 4.14.0 (iOS framework)
+        if: steps.ocv.outputs.cache-hit != 'true'
+        run: |
+          mkdir -p ThirdParty
+          curl -fsSL -o /tmp/ocv.zip https://github.com/opencv/opencv/releases/download/4.14.0/opencv-4.14.0-ios-framework.zip
+          unzip -q /tmp/ocv.zip -d ThirdParty
+          ls ThirdParty/opencv2.framework/Headers/objdetect/aruco_detector.hpp
+
       - name: Generate Xcode project
         run: xcodegen generate
 
@@ -58,13 +73,18 @@ jobs:
           echo "id=$ID" >> "$GITHUB_OUTPUT"
 
       - name: UI tests on simulator (FakeSource)
+        shell: bash
         run: |
           xcodebuild test \
             -project MDPEval.xcodeproj -scheme MDPEval \
             -destination "id=${{ steps.sim.outputs.id }}" \
             -derivedDataPath build/sim \
             -resultBundlePath build/UITests.xcresult \
-            CODE_SIGNING_ALLOWED=NO -quiet
+            CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee sim-build.log
+          rc=${PIPESTATUS[0]}
+          # derleme hatalarını herkese açık annotation olarak yaz (log'a giriş gerekmeden okunabilsin)
+          grep -E ": error: " sim-build.log | sort -u | head -20 | while IFS= read -r l; do echo "::error title=sim build::${l}"; done
+          exit $rc
 
       - name: Report failed tests as annotations
         if: failure()
@@ -126,13 +146,18 @@ jobs:
           retention-days: 7
 
       - name: Build for device (unsigned, Release)
+        if: success() || failure()
+        shell: bash
         run: |
           xcodebuild build \
             -project MDPEval.xcodeproj -scheme MDPEval \
             -configuration Release \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build/device \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet 2>&1 | tee device-build.log
+          rc=${PIPESTATUS[0]}
+          grep -E ": error: |Undefined symbol|ld: " device-build.log | sort -u | head -25 | while IFS= read -r l; do echo "::error title=device build::${l}"; done
+          exit $rc
 
       - name: Package IPA (Sideloadly re-signs with the phone owner's Apple ID)
         id: ipa

@@ -77,6 +77,19 @@ public struct Pose: Equatable, Sendable {
     public func apply(_ p: Vec3) -> Vec3 { R * p + t }
     public var inverse: Pose { let rt = R.transposed; return Pose(R: rt, t: (rt * t) * -1) }
     public static func * (a: Pose, b: Pose) -> Pose { Pose(R: a.R * b.R, t: a.R * b.t + a.t) }
+
+    /// Gürültülü pozların ortalaması: konum aritmetik ortalama; dönme için x/y eksenlerinin ortalaması
+    /// + Gram-Schmidt (küçük saçılımda yeterli). Zemin referansını kilitlerken kullanılır.
+    public static func average(_ poses: [Pose]) -> Pose {
+        precondition(!poses.isEmpty)
+        let n = Double(poses.count)
+        var t = Vec3(0, 0, 0), x = Vec3(0, 0, 0), y = Vec3(0, 0, 0)
+        for p in poses { t = t + p.t; x = x + p.R.column(0); y = y + p.R.column(1) }
+        t = t * (1 / n)
+        let ex = x.normalized
+        let ey = (y - ex * y.dot(ex)).normalized
+        return Pose(R: Mat3(columns: ex, ey, ex.cross(ey)), t: t)
+    }
 }
 
 /// Zemindeki 2B konum + yön.

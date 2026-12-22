@@ -91,6 +91,26 @@ final class GeometryTests: XCTestCase {
         XCTAssertEqual(floor.planar(obs).y, 80, accuracy: 1e-6)
     }
 
+    func testPoseAverage() {
+        var rng = SplitMix64(seed: 9)
+        let truth = Pose(rvec: Vec3(0.4, -0.3, 1.1), tvec: Vec3(5, -10, 120))
+        var samples: [Pose] = []
+        for _ in 0..<50 {
+            let jitter = Mat3.rodrigues(Vec3(rng.nextSignedUnit(), rng.nextSignedUnit(), rng.nextSignedUnit()) * 0.01)
+            samples.append(Pose(R: jitter * truth.R,
+                                t: truth.t + Vec3(rng.nextSignedUnit(), rng.nextSignedUnit(), rng.nextSignedUnit()) * 0.5))
+        }
+        let avg = Pose.average(samples)
+        XCTAssertLessThan((avg.t - truth.t).length, 0.3)
+        let d = avg.R.transposed * truth.R          // ~ birim matris
+        XCTAssertEqual(d.m[0], 1, accuracy: 1e-3)
+        XCTAssertEqual(d.m[4], 1, accuracy: 1e-3)
+        XCTAssertEqual(d.m[8], 1, accuracy: 1e-3)
+        // ortogonal (geçerli dönme)
+        XCTAssertEqual(avg.R.column(0).dot(avg.R.column(1)), 0, accuracy: 1e-9)
+        XCTAssertEqual(avg.R.column(2).length, 1, accuracy: 1e-9)
+    }
+
     func testWrapDeg() {
         XCTAssertEqual(wrapDeg(190), -170, accuracy: 1e-12)
         XCTAssertEqual(wrapDeg(-190), 170, accuracy: 1e-12)
