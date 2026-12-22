@@ -19,12 +19,12 @@ struct TelemetryView: View {
                             Text(verbatim: "\(Fmt.num(t.tiltDeg, 2))°")
                                 .font(.system(size: 40, weight: .semibold, design: .rounded))
                                 .monospacedDigit()
-                                .accessibilityIdentifier("tiltValue")
                             Text("peak_value \(Fmt.num(t.tiltPeakDeg, 2))")
                                 .font(.caption).foregroundStyle(.secondary)
                         }
                     }
                     .padding(.vertical, 4)
+                    .probe("tiltValue", Fmt.num(t.tiltDeg, 2))
                 }
 
                 Section("power") {
@@ -32,8 +32,8 @@ struct TelemetryView: View {
                         Label(LocalizedStringKey(t.isCharging ? "charging_yes" : "charging_no"),
                               systemImage: t.isCharging ? "bolt.fill" : "bolt.slash")
                             .foregroundStyle(t.isCharging ? .green : .secondary)
-                            .accessibilityIdentifier("chargingValue")
                     }
+                    .probe("chargingValue", t.isCharging ? "charging" : "not_charging")
                     LabeledContent("dock_power") { Text(LocalizedStringKey(t.isDockPowered ? "yes" : "no")) }
                     LabeledContent("battery") {
                         let pct = t.batteryPercent.map { " · \($0)%" } ?? ""
@@ -60,8 +60,8 @@ struct TelemetryView: View {
                         Circle().fill(Fmt.statusColor(link.linkStatus)).frame(width: 10, height: 10)
                         Text(Fmt.statusKey(link.linkStatus))
                     }
-                    .accessibilityIdentifier("linkStatus")
                 }
+                .probe("linkStatus", link.linkStatus.rawValue)
                 LabeledContent("connection") { Text(Fmt.stateKey(link.state)) }
                 LabeledContent("last_packet_age") {
                     Text(verbatim: link.health.age(now: link.now).map { "\(Fmt.num($0, 1)) s" } ?? "—").monospacedDigit()
@@ -69,8 +69,8 @@ struct TelemetryView: View {
                 LabeledContent("rate") {
                     Text(verbatim: link.health.rateHz(now: link.now).map { "\(Fmt.num($0, 2)) Hz" } ?? "—")
                         .monospacedDigit()
-                        .accessibilityIdentifier("rateValue")
                 }
+                .probe("rateValue", link.health.rateHz(now: link.now).map { Fmt.num($0, 2) } ?? "")
                 LabeledContent("longest_gap") {
                     Text(verbatim: "\(Fmt.num(link.health.longestGap, 2)) s").monospacedDigit()
                 }
@@ -131,4 +131,14 @@ struct ActivityView: UIViewControllerRepresentable {
         UIActivityViewController(activityItems: items, applicationActivities: nil)
     }
     func updateUIViewController(_ vc: UIActivityViewController, context: Context) {}
+}
+
+extension View {
+    /// UI testleri için: satırı tek erişilebilirlik öğesi yapar, kimlik + makinece okunur değer verir.
+    /// (Görünen metin yerelleştirilir; testler dilden bağımsız olarak `value`yu okur.)
+    func probe(_ id: String, _ value: String) -> some View {
+        accessibilityElement(children: .combine)
+            .accessibilityIdentifier(id)
+            .accessibilityValue(Text(verbatim: value))
+    }
 }

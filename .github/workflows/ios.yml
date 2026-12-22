@@ -66,6 +66,25 @@ jobs:
             -resultBundlePath build/UITests.xcresult \
             CODE_SIGNING_ALLOWED=NO -quiet
 
+      - name: Report failed tests as annotations
+        if: failure()
+        run: |
+          xcrun xcresulttool get test-results tests --path build/UITests.xcresult > tests.json 2>/dev/null || exit 0
+          python3 - <<'PY'
+          import json
+          d = json.load(open("tests.json"))
+          def walk(n, path):
+              name = n.get("name", "")
+              if n.get("nodeType") == "Test Case" and n.get("result") == "Failed":
+                  msgs = [c.get("name", "") for c in n.get("children", []) if c.get("nodeType") == "Failure Message"]
+                  for m in msgs or ["(no message)"]:
+                      print(f"::error title={name}::{m[:900]}")
+              for c in n.get("children", []):
+                  walk(c, path + [name])
+          for n in d.get("testNodes", []):
+              walk(n, [])
+          PY
+
       - name: Screenshots (EN + TR)
         if: always()
         run: |
