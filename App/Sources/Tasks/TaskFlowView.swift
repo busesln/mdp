@@ -205,13 +205,17 @@ struct ResultView: View {
                 } else {
                     LabeledContent("video") { Text("no_video").foregroundStyle(.secondary) }
                 }
-                if showNewTest {
+            }
+        }
+        .sheet(item: $share) { ActivityView(items: [$0.url]) }
+        .toolbar {
+            if showNewTest {
+                ToolbarItem(placement: .primaryAction) {
                     Button { runner.reset() } label: { Label("new_test", systemImage: "arrow.counterclockwise") }
                         .accessibilityIdentifier("newTest")
                 }
             }
         }
-        .sheet(item: $share) { ActivityView(items: [$0.url]) }
     }
 }
 

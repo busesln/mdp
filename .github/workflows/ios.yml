@@ -75,6 +75,7 @@ jobs:
       - name: UI tests on simulator (FakeSource)
         shell: bash
         run: |
+          set +e
           xcodebuild test \
             -project MDPEval.xcodeproj -scheme MDPEval \
             -destination "id=${{ steps.sim.outputs.id }}" \
@@ -83,7 +84,7 @@ jobs:
             CODE_SIGNING_ALLOWED=NO -quiet 2>&1 | tee sim-build.log
           rc=${PIPESTATUS[0]}
           # derleme hatalarını herkese açık annotation olarak yaz (log'a giriş gerekmeden okunabilsin)
-          grep -E ": error: " sim-build.log | sort -u | head -20 | while IFS= read -r l; do echo "::error title=sim build::${l}"; done
+          grep -E "error:" sim-build.log | sort -u | head -20 | while IFS= read -r l; do echo "::error title=sim build::${l}"; done || true
           exit $rc
 
       - name: Report failed tests as annotations
@@ -146,9 +147,11 @@ jobs:
           retention-days: 7
 
       - name: Build for device (unsigned, Release)
+        id: device
         if: success() || failure()
         shell: bash
         run: |
+          set +e
           xcodebuild build \
             -project MDPEval.xcodeproj -scheme MDPEval \
             -configuration Release \
@@ -156,11 +159,12 @@ jobs:
             -derivedDataPath build/device \
             CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet 2>&1 | tee device-build.log
           rc=${PIPESTATUS[0]}
-          grep -E ": error: |Undefined symbol|ld: " device-build.log | sort -u | head -25 | while IFS= read -r l; do echo "::error title=device build::${l}"; done
+          grep -E "error:|Undefined symbol|ld: " device-build.log | sort -u | head -25 | while IFS= read -r l; do echo "::error title=device build::${l}"; done || true
           exit $rc
 
       - name: Package IPA (Sideloadly re-signs with the phone owner's Apple ID)
         id: ipa
+        if: steps.device.outcome == 'success'
         run: |
           APP=build/device/Build/Products/Release-iphoneos/MDPEval.app
           VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
@@ -172,6 +176,7 @@ jobs:
           echo "name=$NAME" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
+        if: steps.ipa.outcome == 'success'
         with:
           name: ${{ steps.ipa.outputs.name }}
           path: |
