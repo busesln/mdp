@@ -1,0 +1,74 @@
+name: iOS
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  engine-tests:
+    name: Engine tests (Swift, Linux)
+    # Linux dakikası 1x sayılır (macOS 10x). Engine Apple framework'ü kullanmadığı için Linux'ta çalışır.
+    runs-on: ubuntu-latest
+    container: swift:6.0
+    steps:
+      - uses: actions/checkout@v4
+      - name: swift test
+        working-directory: Engine
+        run: swift test
+
+  build-ipa:
+    name: Build unsigned IPA
+    needs: engine-tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install XcodeGen
+        run: brew install xcodegen
+
+      - name: Generate Xcode project
+        run: xcodegen generate
+
+      - name: Build for simulator (compile check)
+        run: |
+          xcodebuild build \
+            -project MDPEval.xcodeproj -scheme MDPEval \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build/sim \
+            CODE_SIGNING_ALLOWED=NO -quiet
+
+      - name: Build for device (unsigned, Release)
+        run: |
+          xcodebuild build \
+            -project MDPEval.xcodeproj -scheme MDPEval \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -derivedDataPath build/device \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" -quiet
+
+      - name: Package IPA (Sideloadly re-signs with the phone owner's Apple ID)
+        id: ipa
+        run: |
+          APP=build/device/Build/Products/Release-iphoneos/MDPEval.app
+          VER=$(/usr/libexec/PlistBuddy -c "Print CFBundleShortVersionString" "$APP/Info.plist")
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print CFBundleVersion" "$APP/Info.plist")
+          NAME="mdp-eval-v${VER}-b${BUILD}-unsigned.ipa"
+          mkdir -p Payload && cp -R "$APP" Payload/
+          zip -qry "$NAME" Payload
+          shasum -a 256 "$NAME" | tee "$NAME.sha256"
+          echo "name=$NAME" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ${{ steps.ipa.outputs.name }}
+          path: |
+            ${{ steps.ipa.outputs.name }}
+            ${{ steps.ipa.outputs.name }}.sha256
+          retention-days: 30

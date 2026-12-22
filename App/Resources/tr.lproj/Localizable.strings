@@ -1,0 +1,5 @@
+/* Türkçe. Her anahtar en.lproj içinde de bulunmalı. */
+"home_title" = "Hasta Asistan Robotu — Değerlendirme";
+"home_subtitle" = "Mobil izleme ve değerlendirme (Modül D)";
+"version_label %@" = "Sürüm %@";
+"engine_label %@" = "Motor: %@";
