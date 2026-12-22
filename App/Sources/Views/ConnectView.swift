@@ -85,5 +85,11 @@ struct ConnectView: View {
             }
         }
         .navigationTitle(Text("connect_title"))
+        .toolbar {
+            ToolbarItem(placement: .primaryAction) {
+                NavigationLink { AboutView() } label: { Image(systemName: "info.circle") }
+                    .accessibilityIdentifier("openAbout")
+            }
+        }
     }
 }

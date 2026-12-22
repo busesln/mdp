@@ -53,6 +53,11 @@ struct TelemetryView: View {
                     Label("history", systemImage: "clock.arrow.circlepath")
                 }
                 .accessibilityIdentifier("openHistory")
+                NavigationLink {
+                    AboutView()
+                } label: {
+                    Label("about_title", systemImage: "info.circle")
+                }
             }
 
             if let t = link.latest {

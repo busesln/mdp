@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "MDP Değerlendirici";
 "NSBluetoothAlwaysUsageDescription" = "Bluetooth, robottan eğim ve şarj verisini almak için kullanılır. Uygulama komut göndermez.";
 "NSCameraUsageDescription" = "Kamera, test sırasında robotun konumunu, mesafesini ve yönünü ölçer ve test videosunu kaydeder.";
+"NSPhotoLibraryAddUsageDescription" = "Paylaşım menüsünden test videosunu Fotoğraflar'a kaydetmenizi sağlar.";

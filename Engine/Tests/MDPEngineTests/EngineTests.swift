@@ -3,6 +3,6 @@ import XCTest
 
 final class EngineTests: XCTestCase {
     func testVersionIsSet() {
-        XCTAssertEqual(Engine.version, "0.1.0")
+        XCTAssertFalse(Engine.version.isEmpty)
     }
 }

@@ -11,7 +11,7 @@ packages:
 settings:
   base:
     MARKETING_VERSION: "0.5.0"     # her IPA'da artar
-    CURRENT_PROJECT_VERSION: "5"   # her IPA'da +1
+    CURRENT_PROJECT_VERSION: "6"   # her IPA'da +1
     SWIFT_VERSION: "5.0"
 targets:
   MDPEval:
@@ -31,6 +31,7 @@ targets:
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: "UIInterfaceOrientationPortrait UIInterfaceOrientationLandscapeLeft UIInterfaceOrientationLandscapeRight"
         INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription: "Bluetooth is used to receive tilt and charging data from the robot. The app never sends commands."
+        INFOPLIST_KEY_NSPhotoLibraryAddUsageDescription: "Lets you save a test video to Photos from the share menu."
         INFOPLIST_KEY_NSCameraUsageDescription: "The camera measures the robot's position, distance and direction during the test and records the test video."
         # OpenCV (ArUco): ThirdParty/opencv2.framework, CI'da indirilir (git'e girmez).
         # Hazır iOS paketinde arm64-simülatör dilimi yok -> OpenCV YALNIZ cihaza bağlanır,

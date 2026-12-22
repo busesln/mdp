@@ -295,4 +295,30 @@ final class TaskEngineTests: XCTestCase {
         let data = try JSONEncoder().encode(r)
         XCTAssertEqual(try JSONDecoder().decode(TaskResult.self, from: data), r)
     }
+
+    // MARK: Telemetri bağlantısı (rapor kanıtı)
+
+    func testTelemetryLinkMetricsClean() {
+        var sc = Script(.staticBalance)
+        sc.run(40)
+        let r = sc.result()
+        XCTAssertEqual(r.metrics["telemetry_gaps_over_2s"], 0)
+        XCTAssertLessThanOrEqual(r.metrics["telemetry_max_gap_s"] ?? 9, 1.05)
+        XCTAssertGreaterThanOrEqual(r.metrics["telemetry_packets"] ?? 0, 31)
+        XCTAssertFalse(r.notes.contains { $0.contains("telemetry") })
+    }
+
+    func testTelemetryGapIsReported() {
+        var s = TaskSession(kind: .staticBalance)
+        for t in [0.0, 1.0, 2.0, 5.5, 6.5] { s.addTelemetry(Telemetry(seq: UInt16(t)), at: t) }
+        let r = s.evaluate(endedAt: 7, by: .manual)
+        XCTAssertEqual(r.metrics["telemetry_gaps_over_2s"], 1)
+        XCTAssertEqual(r.metrics["telemetry_max_gap_s"] ?? 0, 3.5, accuracy: 1e-9)
+        XCTAssertTrue(r.notes.contains { $0.contains("interrupted > 2 s 1 time") }, "\(r.notes)")
+    }
+
+    func testNoTelemetryIsReported() {
+        let r = TaskSession(kind: .guidance).evaluate(endedAt: 10, by: .manual)
+        XCTAssertTrue(r.notes.contains("no telemetry received from robot during the run"))
+    }
 }

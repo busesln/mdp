@@ -1,3 +1,4 @@
 "CFBundleDisplayName" = "MDP Evaluator";
 "NSBluetoothAlwaysUsageDescription" = "Bluetooth is used to receive tilt and charging data from the robot. The app never sends commands.";
 "NSCameraUsageDescription" = "The camera measures the robot's position, distance and direction during the test and records the test video.";
+"NSPhotoLibraryAddUsageDescription" = "Lets you save a test video to Photos from the share menu.";
