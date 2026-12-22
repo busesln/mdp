@@ -32,7 +32,10 @@ jobs:
   app:
     name: UI tests (simulator) + unsigned IPA
     needs: [lint, engine-tests]
-    runs-on: macos-15
+    # macOS arm64 havuzu kapasite sorunu yaşıyor (iş alınamadan iptal). Varsayılan: Intel havuzu.
+    # Geri dönmek için repo değişkeni: Settings > Secrets and variables > Actions > Variables: MACOS_RUNNER=macos-15
+    runs-on: ${{ vars.MACOS_RUNNER || 'macos-15-intel' }}
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
 
