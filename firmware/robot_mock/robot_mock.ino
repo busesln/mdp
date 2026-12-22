@@ -5,9 +5,12 @@
  * Aynı protocol.h kullanılır; gerçek firmware'de yalnız değer kaynağı (IMU, CHG pini...) değişir.
  *
  * Kurulum (Arduino IDE):
- *   - Kart: "ESP32 Dev Module" (esp32 core 3.x)
+ *   - Kart: "ESP32 Dev Module", **esp32 core 3.3.13** (Kart Yöneticisi'nde bu sürümü seç).
+ *     Core 4.x BLE API'sini değiştirdi (BLEDevice.h yok) -> bu kod 4.x ile DERLENMEZ.
+ *     Ekipteki tüm ESP32 firmware'leri aynı core sürümüyle derlenmeli (şartname §4.1).
  *   - protocol/ klasörünü Arduino/libraries/MDPProtocol olarak kopyala (veya sembolik bağla)
  * Kurulum (arduino-cli):
+ *   arduino-cli core install esp32:esp32@3.3.13
  *   arduino-cli compile --fqbn esp32:esp32:esp32 --library ../../protocol .
  *
  * Kullanım (Seri Monitör 115200):
