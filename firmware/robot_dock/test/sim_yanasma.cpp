@@ -253,6 +253,8 @@ int main() {
   check(!sarjKontrolde(), "sarjIptal -> eldiven kontrolü geri");
   W.x = px; W.y = py; W.psi = ppsi; run(300);
   check(sarjOluyor(), "BOS iken temas olursa (elle/eldivenle) istasyonda sayılır");
+  run(3000); sarjIptal(); run(500);
+  check(!sarjKontrolde() && !sarjMotorlarDursun(), "istasyondayken sarjIptal -> ayrılabilir (temas sürse de tekrar yakalamaz)");
 
   // --- 5) Görmezse 30 s sonra IR_NOT_FOUND
   sarjIptal(); W.irOn = false; W.y = 200; run(400);

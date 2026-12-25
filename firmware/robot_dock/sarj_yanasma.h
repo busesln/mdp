@@ -176,7 +176,7 @@ static bool     sarjKodVar[3] = {false, false, false};
 static SarjDurum sarjDurum = SARJ_BOS;
 static SarjAdim  sarjAdim = ADIM_ARA;
 static float sarjIleri = 0, sarjDonus = 0, sarjVolt = 0;
-static bool  sarjTemasHam = false, sarjTemas = false, sarjMotorDur = false, sarjOtonom = false;
+static bool  sarjTemasHam = false, sarjTemas = false, sarjTemasEski = false, sarjMotorDur = false, sarjOtonom = false;
 static uint32_t sarjT0 = 0, sarjAdimT = 0, sarjTamamT = 0, sarjDegisimT = 0, sarjVoltT = 0, sarjSonT = 0;
 static float sarjYon = 1;                 // arama yönü: -1 sol, +1 sağ
 static uint8_t sarjDeneme = 0;
@@ -464,6 +464,7 @@ void sarjGuncelle() {
     }
   } else sarjDegisimT = 0;
 
+  bool sarjTemasOnce = sarjTemasEski; sarjTemasEski = sarjTemas;
   switch (sarjDurum) {
     case SARJ_TAMAM:                                 // istasyonda: dur, kararlı olunca motorları durdur
       sarjIleri = sarjDonus = 0;
@@ -482,7 +483,8 @@ void sarjGuncelle() {
     case SARJ_BOS:
     case SARJ_HATA:
       sarjIleri = sarjDonus = 0; sarjMotorDur = false;
-      if (SARJ_TEMASTA_YAKALA && sarjTemas) { sarjDurum = SARJ_TAMAM; sarjTamamT = t; sarjOtonom = false; }
+      // Yalnız temas YENİ başladığında yakala: istasyondayken sarjIptal() ile ayrılmak isteyen robotu tutma.
+      if (SARJ_TEMASTA_YAKALA && sarjTemas && !sarjTemasOnce) { sarjDurum = SARJ_TAMAM; sarjTamamT = t; sarjOtonom = false; }
       return;
     default: break;                                  // ARA / YANAS
   }
