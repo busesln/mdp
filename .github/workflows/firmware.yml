@@ -20,8 +20,22 @@ jobs:
           gcc -std=c99 -Wall -Wextra -Werror -pedantic -o test_c test_protocol.c && ./test_c
           g++ -x c++ -std=c++17 -Wall -Wextra -Werror -o test_cpp test_protocol.c && ./test_cpp
 
+  docking-simulation:
+    name: Docking algorithm simulation (sarj_yanasma.h)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Simulate (2 and 1 IR receivers)
+        working-directory: firmware/robot_dock/test
+        run: |
+          for n in 2 1; do
+            g++ -std=c++17 -O2 -Wall -Wextra -Werror -I fake -I ../../../protocol -DSARJ_ALICI_SAYISI=$n sim_yanasma.cpp -o sim$n
+            ./sim$n
+            g++ -std=c++17 -Wall -Wextra -Werror -I fake -I ../../../protocol -I .. -DSARJ_ALICI_SAYISI=$n -x c++ ../robot_dock.ino -c -o ino$n.o
+          done
+
   compile-mock-firmware:
-    name: Compile robot mock firmware (ESP32)
+    name: Compile ESP32 firmware (robot mock + docking bench)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -38,8 +52,11 @@ jobs:
       - name: Compile
         run: |
           set +e
-          arduino-cli compile --fqbn esp32:esp32:esp32 --library protocol --warnings default firmware/robot_mock 2>&1 | tee compile.log
-          rc=${PIPESTATUS[0]}
+          rc=0
+          for sk in firmware/robot_mock firmware/robot_dock; do
+            arduino-cli compile --fqbn esp32:esp32:esp32 --library protocol --warnings default "$sk" 2>&1 | tee -a compile.log
+            r=${PIPESTATUS[0]}; [ "$r" -ne 0 ] && rc=$r
+          done
           if [ "$rc" -ne 0 ]; then
             # Derleyici hatalarını açık "annotation" olarak yayınla (log'a giriş gerektirmeden okunabilsin)
             grep -E "error|Error" compile.log | head -20 | while IFS= read -r line; do echo "::error title=compile::${line}"; done
